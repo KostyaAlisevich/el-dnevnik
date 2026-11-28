@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Электронный Журнал ULTRA</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --primary: #2563eb; --primary-dark: #1d4ed8; --bg: #f3f4f6; --card: #fff;
+    --text: #1f2937; --muted: #6b7280; --border: #e5e7eb; --header-bg: #4b5563;
+    --green: #16a34a; --red: #b91c1c; --yellow: #ca8a04; --purple: #9333ea;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+  .hidden { display: none !important; }
+
+  .top-header { background: var(--header-bg); color: #fff; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; position: sticky; top: 0; z-index: 50; }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .menu-btn { background: none; border: none; color: #fff; font-size: 24px; cursor: pointer; padding: 4px; display: flex; align-items: center; }
+  .school-name { font-size: 15px; font-weight: 700; line-height: 1.2; }
+  .school-sub { font-size: 11px; opacity: 0.8; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .notif-btn { background: none; border: none; color: #fff; font-size: 22px; cursor: pointer; position: relative; }
+  .notif-dot { position: absolute; top: 0; right: -2px; width: 10px; height: 10px; background: var(--red); border-radius: 50%; border: 2px solid var(--header-bg); }
+  .user-badge { background: rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 12px; font-size: 12px; }
+
+  .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .sidebar-overlay.open { opacity: 1; pointer-events: auto; }
+  .sidebar { position: fixed; top: 0; left: -280px; width: 280px; height: 100vh; background: #fff; z-index: 101; transition: left 0.3s ease; display: flex; flex-direction: column; box-shadow: 2px 0 10px rgba(0,0,0,0.1); overflow-y: auto; }
+  .sidebar.open { left: 0; }
+  .sidebar-header { background: var(--red); color: #fff; padding: 16px; position: relative; display: flex; flex-direction: column; justify-content: center; flex-shrink: 0; }
+  .sidebar-header .close-btn { position: absolute; right: 16px; top: 16px; font-size: 24px; cursor: pointer; background: none; border: none; color: #fff; }
+  .sidebar-header .name { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .sidebar-header .sub { font-size: 11px; opacity: 0.9; }
+  .nav-list { list-style: none; padding: 0; margin: 0; }
+  .nav-item { display: flex; align-items: center; gap: 16px; padding: 14px 20px; font-size: 16px; color: #374151; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
+  .nav-item:active { background: #f3f4f6; }
+  .nav-item.active { background: var(--primary); color: #fff; }
+  .nav-item .icon { font-size: 20px; width: 24px; text-align: center; }
+
+  .content-area { flex: 1; padding: 16px; max-width: 1000px; margin: 0 auto; width: 100%; padding-bottom: 60px; }
+  .page-title { font-size: 20px; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--primary); color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn:active { background: var(--primary-dark); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+  .btn-danger { background: var(--red); }
+  .btn-gray { background: #64748b; }
+  .btn-green { background: var(--green); }
+  .btn-purple { background: var(--purple); }
+  .btn-yellow { background: var(--yellow); }
+
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .card h3 { font-size: 16px; margin-bottom: 12px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .list-item { display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 10px; }
+  .list-item:last-child { border-bottom: none; }
+  .list-item .info { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .list-item .title { font-weight: 600; font-size: 15px; }
+  .list-item .desc { font-size: 13px; color: var(--muted); }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* ТАБЛИЦА ЖУРНАЛА */
+  .table-wrap { 
+    overflow-x: auto; 
+    -webkit-overflow-scrolling: touch;
+    background: #fff; 
+    border: 1px solid var(--border); 
+    border-radius: 8px; 
+    margin-bottom: 16px; 
+    position: relative;
+  }
+  table.journal { 
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse; 
+    font-size: 14px; 
+  }
+  table.journal th, table.journal td { 
+    border: 1px solid var(--border); 
+    padding: 4px; 
+    text-align: center; 
+    height: 36px; 
+    vertical-align: middle; 
+  }
+  table.journal th { 
+    background: #f8fafc; 
+    font-weight: 600; 
+    color: var(--muted); 
+    font-size: 11px; 
+    text-transform: uppercase; 
+    height: auto; 
+    padding: 8px 4px; 
+    position: sticky; 
+    top: 0; 
+    z-index: 10;
+  }
+  
+  .col-subject { 
+    position: sticky; 
+    left: 0; 
+    background: #fff; 
+    z-index: 5; 
+    text-align: left !important; 
+    padding-left: 10px !important; 
+    font-weight: 600; 
+    font-size: 13px; 
+    width: 140px;
+    min-width: 140px;
+    border-right: 2px solid var(--border) !important;
+  }
+  th.col-subject { background: #f8fafc; z-index: 11; }
+
+  .col-date { 
+    width: 40px; 
+    min-width: 40px; 
+    font-size: 10px; 
+    color: var(--muted); 
+    font-weight: normal; 
+    text-transform: none; 
+  }
+  
+  .col-avg { 
+    width: 60px; 
+    min-width: 60px; 
+    background: #f8fafc; 
+    font-weight: 700; 
+    color: #374151; 
+    border-left: 2px solid #cbd5e1; 
+    position: sticky;
+    right: 45px;
+    z-index: 4;
+  }
+  th.col-avg { z-index: 11; }
+  
+  .col-final { 
+    width: 45px; 
+    min-width: 45px; 
+    background: var(--red); 
+    color: #fff; 
+    font-weight: bold; 
+    border-left: 2px solid #7f1d1d; 
+    cursor: pointer; 
+    position: sticky;
+    right: 0;
+    z-index: 4;
+  }
+  th.col-final { z-index: 11; }
+  
+  .th-avg { writing-mode: vertical-rl; transform: rotate(180deg); padding: 10px 4px; border-left: 2px solid #cbd5e1; }
+  
+  .mark-cell { cursor: pointer; font-weight: 700; font-size: 14px; transition: background 0.1s; }
+  .mark-cell:hover { background: #f0f9ff; }
+  .mark-cell.has-mark { background: #f8fafc; }
+  .mark-cell .mark-badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 12px; }
+  
+  /* Стили для оценок */
+  .mark-5 { color: #166534; } .mark-4 { color: #1e40af; } .mark-3 { color: #854d0e; } .mark-2 { color: #991b1b; }
+  .mark-Н { color: #dc2626; font-size: 10px; font-weight: bold; }
+  .mark-ХОР { color: #6b21a8; font-size: 9px; font-weight: bold; }
+  
+  /* Стили для поведения */
+  .mark-ПР { color: #15803d; font-size: 10px; font-weight: bold; }
+  .mark-УД { color: #b45309; font-size: 10px; font-weight: bold; }
+  .mark-Н\/У { color: #b91c1c; font-size: 9px; font-weight: bold; }
+  .mark-ХОР_beh { color: #6b21a8; font-size: 9px; font-weight: bold; } /* Спец. класс для поведения ХОР */
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal { background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+  .modal h3 { margin-bottom: 16px; font-size: 18px; }
+  .modal label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; margin-top: 12px; }
+  .modal input, .modal select, .modal textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 15px; font-family: inherit; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .modal-actions button { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn-cancel { background: #f1f5f9; color: var(--text); }
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+
+  /* ЛОГИН И РЕГИСТРАЦИЯ */
+  #loginScreen { position: fixed; inset: 0; background: var(--bg); z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+  .login-card { background: #fff; border-radius: 12px; padding: 30px 20px; width: 100%; max-width: 380px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+  .login-card h1 { font-size: 22px; margin-bottom: 20px; color: var(--header-bg); text-align: center; }
+  .login-card input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; }
+  .login-card button { width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; margin-top: 10px; cursor: pointer; }
+  .login-tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .login-tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; font-weight: 600; color: var(--muted); font-size: 14px; }
+  .login-tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+  .chat-msg { max-width: 75%; padding: 10px 14px; border-radius: 12px; margin-bottom: 8px; font-size: 14px; line-height: 1.4; }
+  .chat-msg.mine { background: #dbeafe; align-self: flex-end; margin-left: auto; border-bottom-right-radius: 2px; }
+  .chat-msg.theirs { background: #f1f5f9; align-self: flex-start; margin-right: auto; border-bottom-left-radius: 2px; }
+  .chat-msg .time { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .chat-container { display: flex; flex-direction: column; height: 400px; overflow-y: auto; padding: 10px; background: #fafafa; border-radius: 8px; margin-bottom: 10px; }
+
+  .stat-bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .stat-bar-fill { height: 100%; background: var(--primary); border-radius: 4px; }
+  .stat-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .stat-item:last-child { border-bottom: none; }
+
+  .online-link { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--purple); color: #fff; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 600; }
+
+  .subject-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; }
+  .subject-tab { padding: 8px 16px; background: #eef2f7; border-radius: 20px; font-size: 14px; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap; }
+  .subject-tab.active { background: var(--primary); color: #fff; }
+
+  .file-upload-area { border: 2px dashed var(--border); border-radius: 8px; padding: 24px; text-align: center; cursor: pointer; transition: border-color 0.2s; margin-bottom: 16px; }
+  .file-upload-area:hover { border-color: var(--primary); }
+
+  /* НАВИГАЦИЯ ПО НЕДЕЛЯМ */
+  .week-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; }
+  .week-nav button { background: none; border: none; color: var(--primary); font-size: 14px; font-weight: 600; cursor: pointer; padding: 4px 8px; }
+  .week-nav .current-week { font-weight: 700; font-size: 15px; }
+
+  @media (min-width: 768px) {
+    .sidebar { left: 0; box-shadow: none; border-right: 1px solid var(--border); }
+    .sidebar .close-btn { display: none; }
+    .sidebar-overlay { display: none; }
+    .menu-btn { display: none; }
+    .content-area { padding-left: 300px; }
+    .sidebar { transform: none; }
+    .top-header { padding-left: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ЭКРАН ВХОДА / РЕГИСТРАЦИИ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <h1>📘 Электронный Журнал</h1>
+    
+    <div class="login-tabs">
+      <div class="login-tab active" id="tabLogin" onclick="switchLoginTab('login')">Вход</div>
+      <div class="login-tab" id="tabRegister" onclick="switchLoginTab('register')">Регистрация по коду</div>
+    </div>
+
+    <div id="formLogin">
+      <input type="email" id="loginEmail" placeholder="Email">
+      <input type="password" id="loginPass" placeholder="Пароль">
+      <button onclick="doLogin()">Войти</button>
+      <p style="font-size:12px; color:#888; margin-top:16px; text-align:center;">Демо: admin@school.ru / 123</p>
+    </div>
+
+    <div id="formRegister" class="hidden">
+      <input type="text" id="regCode" placeholder="Пригласительный код" style="text-transform:uppercase;">
+      <input type="password" id="regPass" placeholder="Придумайте пароль">
+      <input type="password" id="regPass2" placeholder="Повторите пароль">
+      <button onclick="doRegister()">Активировать аккаунт</button>
+      <p style="font-size:12px; color:#888; margin-top:16px; text-align:center;">Код выдает администратор школы</p>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header class="top-header">
+    <div class="header-left">
+      <button class="menu-btn" onclick="toggleMenu()">☰</button>
+      <div>
+        <div class="school-name">МОУ "ТСШ №3"</div>
+        <div class="school-sub" id="headerRole">Роль: ---</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="notif-btn" onclick="switchPage('messages')" title="Уведомления">
+        🔔<span class="notif-dot hidden" id="notifDot"></span>
+      </button>
+      <div class="user-badge" id="headerName">---</div>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleMenu()"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <button class="close-btn" onclick="toggleMenu()">✕</button>
+      <div class="name">МОУ "ТСШ №3"</div>
+      <div class="sub">Тирасполь</div>
+    </div>
+    <ul class="nav-list" id="navList"></ul>
+  </aside>
+
+  <main class="content-area" id="contentArea"></main>
+</div>
+
+<script>
+/* ================= БАЗА ДАННЫХ ================= */
+const DB_KEY = 'school_db_ultra_v11';
+
+function getDefaultDB() {
+  return {
+    classes: [],
+    subjects: [],
+    users: [{ id: 1, email: 'admin@school.ru', pass: '123', name: 'Администратор', role: 'admin', perms: 'full' }],
+    schedule: [], 
+    grades: [],   
+    homework: [], 
+    messages: [],
+    notes: [],    
+    bells: [
+      { lesson: 1, time: '08:30–09:15' },
+      { lesson: 2, time: '09:25–10:10' },
+      { lesson: 3, time: '10:30–11:15' },
+      { lesson: 4, time: '11:35–12:20' },
+      { lesson: 5, time: '12:40–13:25' },
+      { lesson: 6, time: '13:35–14:20' },
+      { lesson: 7, time: '14:30–15:15' }
+    ],
+    attendance: [], 
+    ktp: [],       
+    portfolio: []  
+  };
+}
+
+let DB = JSON.parse(localStorage.getItem(DB_KEY)) || getDefaultDB();
+function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+
+let SESSION = null;
+const DAYS = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const FULL_DAYS = ['', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+let currentJournalSubject = null;
+let currentWeekOffset = 0;
+
+/* ================= УТИЛИТЫ ================= */
+function getSubjectName(subjectId) {
+  if (!subjectId) return '—';
+  const subj = DB.subjects.find(s => s.id == subjectId);
+  return subj ? subj.name : '—';
+}
+function getClass(studentId) {
+  const st = DB.users.find(u => u.id === studentId);
+  if (!st) return null;
+  return DB.classes.find(c => c.id === st.classId);
+}
+function getStudentForParent() {
+  if (SESSION.role === 'parent') return DB.users.find(u => u.id === SESSION.childId);
+  return SESSION;
+}
+
+function getDateForDay(dayNumber, weekOffset) {
+  const today = new Date();
+  const currentDay = today.getDay();
+  const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() + diffToMonday);
+  
+  const targetDate = new Date(monday);
+  targetDate.setDate(monday.getDate() + (weekOffset * 7) + (dayNumber - 1));
+  
+  const d = String(targetDate.getDate()).padStart(2, '0');
+  const m = String(targetDate.getMonth() + 1).padStart(2, '0');
+  return `${d}.${m}`;
+}
+
+function getWeekRangeText(weekOffset) {
+  const start = getDateForDay(1, weekOffset);
+  const end = getDateForDay(6, weekOffset);
+  return `${start} — ${end}`;
+}
+
+function changeWeek(delta) {
+  currentWeekOffset += delta;
+  if (currentPage === 'diary' || currentPage === 'journal') {
+    switchPage(currentPage);
+  }
+}
+
+// Функция для проверки, является ли оценка поведением
+function isBehaviorMark(val) {
+  return ['ПР', 'УД', 'Н/У'].includes(val) || (val === 'ХОР' && SESSION.role === 'teacher'); 
+  // ВАЖНО: ХОР может быть и зачетом, и поведением. Разделяем логически на уровне предмета
+}
+
+// Специфичный класс для оценок
+function getMarkClass(val) {
+  if (val === 'Н/У') return 'mark-Н\\/У';
+  if (val === 'ХОР') return 'mark-ХОР';
+  return 'mark-' + val;
+}
+
+/* ================= АВТОРИЗАЦИЯ ================= */
+function switchLoginTab(tab) {
+  document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+  document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+  document.getElementById('formLogin').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('formRegister').classList.toggle('hidden', tab !== 'register');
+}
+
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const pass = document.getElementById('loginPass').value;
+  const user = DB.users.find(u => u.email === email && u.pass === pass);
+  
+  if (user) {
+    if (!user.pass) return alert('Аккаунт не активирован. Используйте код приглашения.');
+    
+    SESSION = user;
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    document.getElementById('headerRole').textContent = 'Роль: ' + getRoleName(SESSION.role);
+    document.getElementById('headerName').textContent = SESSION.name;
+    currentWeekOffset = 0;
+    initApp();
+    updateNotifDot();
+  } else {
+    alert('Неверный email или пароль');
+  }
+}
+
+function doRegister() {
+  const code = document.getElementById('regCode').value.trim().toUpperCase();
+  const pass1 = document.getElementById('regPass').value;
+  const pass2 = document.getElementById('regPass2').value;
+  
+  if (!code) return alert('Введите код');
+  if (pass1.length < 3) return alert('Пароль слишком короткий (мин. 3 символа)');
+  if (pass1 !== pass2) return alert('Пароли не совпадают');
+  
+  const user = DB.users.find(u => u.inviteCode === code && !u.pass);
+  
+  if (!user) return alert('Неверный код или аккаунт уже активирован');
+  
+  user.pass = pass1;
+  delete user.inviteCode;
+  saveDB();
+  
+  alert('Аккаунт успешно активирован! Теперь вы можете войти через свой email: ' + user.email);
+  switchLoginTab('login');
+  document.getElementById('loginEmail').value = user.email;
+  document.getElementById('loginPass').value = pass1;
+}
+
+function getRoleName(role) {
+  return { admin: 'Администратор', teacher: 'Учитель', student: 'Ученик', parent: 'Родитель' }[role] || role;
+}
+
+function logout() {
+  SESSION = null;
+  currentWeekOffset = 0;
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('loginPass').value = '';
+  switchLoginTab('login');
+}
+
+/* ================= UI ================= */
+function toggleMenu() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+}
+function initApp() {
+  renderMenu();
+  switchPage('home');
+}
+let currentPage = 'home';
+
+function renderMenu() {
+  let menu = [{ id: 'home', icon: '🏠', label: 'Главная' }];
+  
+  if (SESSION.role === 'admin') {
+    menu = menu.concat([
+      { id: 'classes', icon: '🏫', label: 'Классы' },
+      { id: 'subjects', icon: '📚', label: 'Предметы' },
+      { id: 'users', icon: '👥', label: 'Пользователи' },
+      { id: 'bells', icon: '🔔', label: 'Звонки' },
+      { id: 'schedule', icon: '📅', label: 'Расписание' },
+      { id: 'reports', icon: '📊', label: 'Отчёты' },
+      { id: 'export', icon: '📥', label: 'Экспорт/Импорт' }
+    ]);
+  } else if (SESSION.role === 'teacher') {
+    menu = menu.concat([
+      { id: 'myclass', icon: '🏫', label: 'Мой класс' },
+      { id: 'journal', icon: '📖', label: 'Журнал' },
+      { id: 'ktp', icon: '📋', label: 'КТП' },
+      { id: 'schedule', icon: '📅', label: 'Расписание' },
+      { id: 'reports', icon: '📊', label: 'Отчёты' }
+    ]);
+  } else if (SESSION.role === 'student' || SESSION.role === 'parent') {
+    menu = menu.concat([
+      { id: 'diary', icon: '📖', label: 'Дневник' },
+      { id: 'progress', icon: '📊', label: 'Успеваемость' },
+      { id: 'portfolio', icon: '🏆', label: 'Портфолио' },
+      { id: 'schedule', icon: '📅', label: 'Расписание' }
+    ]);
+  }
+
+  menu.push({ id: 'messages', icon: '✉️', label: 'Сообщения' });
+  menu.push({ id: 'profile', icon: '👤', label: 'Профиль' });
+  
+  document.getElementById('navList').innerHTML = menu.map(m => `
+    <li class="nav-item ${m.id === currentPage ? 'active' : ''}" onclick="switchPage('${m.id}')">
+      <span class="icon">${m.icon}</span> <span>${m.label}</span>
+    </li>
+  `).join('');
+}
+
+function switchPage(pageId) {
+  currentPage = pageId;
+  if (window.innerWidth < 768) toggleMenu();
+  renderMenu();
+  
+  const c = document.getElementById('contentArea');
+  if(pageId === 'home') c.innerHTML = renderHome();
+  else if(pageId === 'classes') c.innerHTML = renderAdminClasses();
+  else if(pageId === 'subjects') c.innerHTML = renderAdminSubjects();
+  else if(pageId === 'users') c.innerHTML = renderAdminUsers();
+  else if(pageId === 'schedule') c.innerHTML = renderSchedule();
+  else if(pageId === 'bells') c.innerHTML = renderBells();
+  else if(pageId === 'reports') c.innerHTML = renderReports();
+  else if(pageId === 'export') c.innerHTML = renderExport();
+  else if(pageId === 'myclass') c.innerHTML = renderTeacherMyClass();
+  else if(pageId === 'journal') c.innerHTML = renderTeacherJournal();
+  else if(pageId === 'ktp') c.innerHTML = renderKTP();
+  else if(pageId === 'diary') c.innerHTML = renderStudentDiary();
+  else if(pageId === 'progress') c.innerHTML = renderStudentProgress();
+  else if(pageId === 'portfolio') c.innerHTML = renderPortfolio();
+  else if(pageId === 'messages') c.innerHTML = renderMessages();
+  else if(pageId === 'profile') c.innerHTML = renderProfile();
+}
+
+/* ================= ОБЩИЕ ================= */
+function openModal(title, bodyHTML, onSave) {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `
+    <div class="modal">
+      <h3>${title}</h3>
+      <div>${bodyHTML}</div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="this.closest('.modal-bg').remove()">Отмена</button>
+        <button class="btn" id="modalSaveBtn">Сохранить</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(bg);
+  bg.querySelector('#modalSaveBtn').onclick = () => {
+    if (onSave(bg) !== false) bg.remove();
+  };
+}
+function empty(icon, text) {
+  return `<div class="empty-state"><div class="icon">${icon}</div><p>${text}</p></div>`;
+}
+
+/* ================= ГЛАВНАЯ ================= */
+function renderHome() {
+  let stats = '';
+  if (SESSION.role === 'admin') {
+    stats = `<div class="card"><h3>Статистика школы</h3>
+      <p>Классов: <b>${DB.classes.length}</b></p>
+      <p>Предметов: <b>${DB.subjects.length}</b></p>
+      <p>Учеников: <b>${DB.users.filter(u=>u.role==='student').length}</b></p>
+      <p>Учителей: <b>${DB.users.filter(u=>u.role==='teacher').length}</b></p>
+      <p>Родителей: <b>${DB.users.filter(u=>u.role==='parent').length}</b></p>
+    </div>`;
+  } else if (SESSION.role === 'teacher') {
+    const myLessons = DB.schedule.filter(s => s.teacherId === SESSION.id).length;
+    const homeroomClass = DB.classes.find(c => c.homeroomTeacherId === SESSION.id);
+    stats = `<div class="card"><h3>Моя нагрузка</h3>
+      <p>Уроков в неделю: <b>${myLessons}</b></p>
+      ${homeroomClass ? `<p style="margin-top:8px;">Классное руководство: <b>${homeroomClass.name}</b></p>` : ''}
+    </div>`;
+  } else {
+    const st = SESSION.role === 'parent' ? DB.users.find(u => u.id === SESSION.childId) : SESSION;
+    const cls = DB.classes.find(c => c.id === st.classId);
+    stats = `<div class="card"><h3>${SESSION.role === 'parent' ? 'Мой ребёнок' : 'Мой класс'}</h3>
+      <p>ФИО: <b>${st.name}</b></p>
+      <p>Класс: <b>${cls ? cls.name : '—'}</b></p>
+    </div>`;
+  }
+  return `<div class="page-title">Привет, ${SESSION.name}!</div>${stats}`;
+}
+
+/* ================= АДМИН: КЛАССЫ ================= */
+function renderAdminClasses() {
+  let html = `<div class="page-title">Управление классами <button class="btn btn-sm" onclick="addClass()">+ Класс</button></div>`;
+  if (DB.classes.length === 0) return html + empty('🏫', 'Нет классов.');
+  html += `<div class="card">`;
+  DB.classes.forEach(c => {
+    const homeroom = DB.users.find(u => u.id === c.homeroomTeacherId);
+    html += `<div class="list-item">
+      <div class="info">
+        <div class="title">Класс ${c.name}</div>
+        <div class="desc">Кл. рук.: ${homeroom ? homeroom.name : 'Не назначен'}</div>
+        <div class="desc">Учеников: ${DB.users.filter(u=>u.classId===c.id).length}</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-sm btn-gray" onclick="assignHomeroom(${c.id})">Назначить</button>
+        <button class="btn btn-sm btn-danger" onclick="delClass(${c.id})">✕</button>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+function addClass() {
+  openModal('Новый класс', `<label>Название</label><input id="mClassName" placeholder="10-А">`, (bg) => {
+    const name = bg.querySelector('#mClassName').value.trim();
+    if (!name) return false;
+    DB.classes.push({ id: Date.now(), name, homeroomTeacherId: null });
+    saveDB(); switchPage('classes');
+  });
+}
+function delClass(id) {
+  if(confirm('Удалить класс?')) {
+    DB.classes = DB.classes.filter(c => c.id !== id);
+    saveDB(); switchPage('classes');
+  }
+}
+function assignHomeroom(classId) {
+  const teachers = DB.users.filter(u => u.role === 'teacher' && u.pass);
+  if (teachers.length === 0) return alert('Сначала создайте хотя бы одного активного учителя!');
+  const opts = teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  openModal('Классный руководитель', `<label>Учитель</label><select id="mHomeroom">${opts}</select>`, (bg) => {
+    const tid = +bg.querySelector('#mHomeroom').value;
+    const cls = DB.classes.find(c => c.id === classId);
+    if (cls) cls.homeroomTeacherId = tid;
+    saveDB(); switchPage('classes');
+  });
+}
+
+/* ================= АДМИН: ПРЕДМЕТЫ ================= */
+function renderAdminSubjects() {
+  let html = `<div class="page-title">Управление предметами <button class="btn btn-sm" onclick="addSubject()">+ Предмет</button></div>`;
+  if (DB.subjects.length === 0) return html + empty('📚', 'Нет предметов. Добавьте первый!');
+  html += `<div class="card">`;
+  DB.subjects.forEach(s => {
+    html += `<div class="list-item">
+      <div class="info">
+        <div class="title">${s.name}</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-sm btn-danger" onclick="delSubject(${s.id})">✕</button>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+function addSubject() {
+  openModal('Новый предмет', `<label>Название</label><input id="mSubjName" placeholder="Математика">`, (bg) => {
+    const name = bg.querySelector('#mSubjName').value.trim();
+    if (!name) return false;
+    DB.subjects.push({ id: Date.now(), name });
+    saveDB(); switchPage('subjects');
+  });
+}
+function delSubject(id) {
+  if(confirm('Удалить предмет? Это может сломать расписание, если он уже используется.')) {
+    DB.subjects = DB.subjects.filter(s => s.id !== id);
+    saveDB(); switchPage('subjects');
+  }
+}
+
+/* ================= АДМИН: ПОЛЬЗОВАТЕЛИ ================= */
+function renderAdminUsers() {
+  let html = `<div class="page-title">Пользователи <button class="btn btn-sm" onclick="addUser()">+ Создать профиль</button></div>`;
+  const groups = { teacher: 'Учителя', student: 'Ученики', parent: 'Родители', admin: 'Администраторы' };
+  Object.entries(groups).forEach(([role, label]) => {
+    const users = DB.users.filter(u => u.role === role);
+    html += `<div class="card"><h3>${label} (${users.length})</h3>`;
+    if (users.length === 0) html += `<p class="desc">Нет пользователей</p>`;
+    users.forEach(u => {
+      const cls = DB.classes.find(c => c.id === u.classId);
+      const child = u.childId ? DB.users.find(x => x.id === u.childId) : null;
+      const status = u.pass ? '<span class="badge bg-green">Активен</span>' : `<span class="badge bg-red">Не активирован</span>`;
+      const codeHtml = u.inviteCode ? `<div style="font-size:12px; margin-top:4px; background:#f0f9ff; padding:4px 8px; border-radius:4px; display:inline-block; border:1px solid #bae6fd; user-select:all;">Код: <b>${u.inviteCode}</b></div>` : '';
+      
+      html += `<div class="list-item">
+        <div class="info">
+          <div class="title">${u.name} ${u.subgroup ? `<span class="badge bg-purple">${u.subgroup} подгр.</span>` : ''} ${status}</div>
+          <div class="desc">${u.email}${cls ? ' · ' + cls.name : ''}${child ? ' · ребёнок: ' + child.name : ''} ${u.perms ? ' · Права: ' + u.perms : ''}</div>
+          ${codeHtml}
+        </div>
+        <button class="btn btn-sm btn-danger" onclick="delUser(${u.id})" ${u.id === 1 ? 'disabled style="opacity:.3"' : ''}>✕</button>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  return html;
+}
+
+function addUser() {
+  const classes = DB.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  const students = DB.users.filter(u => u.role === 'student').map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  openModal('Создать профиль (Приглашение)', `
+    <label>Роль</label>
+    <select id="mRole" onchange="toggleUserFields()">
+      <option value="student">Ученик</option>
+      <option value="teacher">Учитель</option>
+      <option value="parent">Родитель</option>
+      <option value="admin">Администратор</option>
+    </select>
+    <label>ФИО</label><input id="mFio" placeholder="Иванов Иван">
+    <label>Email</label><input id="mEmail" placeholder="ivan@school.ru">
+    
+    <div id="fieldStudent" style="margin-top:12px;">
+      <label>Класс</label><select id="mClass">${classes || '<option value="">Нет классов</option>'}</select>
+      <label>Подгруппа (необязательно)</label>
+      <select id="mSubgroup">
+        <option value="">—</option>
+        <option value="1">1-я подгруппа</option>
+        <option value="2">2-я подгруппа</option>
+      </select>
+    </div>
+    <div id="fieldParent" style="display:none; margin-top:12px;">
+      <label>Ребёнок (ученик)</label><select id="mChild">${students || '<option value="">Нет учеников</option>'}</select>
+    </div>
+    <div id="fieldAdmin" style="display:none; margin-top:12px;">
+      <label>Права администратора</label>
+      <select id="mPerms">
+        <option value="full">Полные (все разделы)</option>
+        <option value="schedule">Только расписание</option>
+        <option value="users">Только пользователи</option>
+      </select>
+    </div>
+  `, (bg) => {
+    const role = bg.querySelector('#mRole').value;
+    const name = bg.querySelector('#mFio').value.trim();
+    const email = bg.querySelector('#mEmail').value.trim().toLowerCase();
+    if (!name || !email) return alert('Заполните поля');
+    if (DB.users.some(u => u.email === email)) return alert('Email занят');
+
+    const code = Math.random().toString(36).substring(2, 6).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+
+    const nu = { id: Date.now(), name, email, role, inviteCode: code };
+    if (role === 'student') {
+      nu.classId = +bg.querySelector('#mClass').value;
+      const sg = bg.querySelector('#mSubgroup').value;
+      if (sg) nu.subgroup = +sg;
+    }
+    if (role === 'parent') nu.childId = +bg.querySelector('#mChild').value;
+    if (role === 'admin') nu.perms = bg.querySelector('#mPerms').value;
+    
+    DB.users.push(nu);
+    saveDB(); switchPage('users');
+    
+    setTimeout(() => {
+      openModal('Профиль создан!', `
+        <p>Передайте эти данные пользователю <b>${name}</b>:</p>
+        <div style="margin:16px 0; padding:12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; text-align:center;">
+          <div style="font-size:12px; color:#0284c7;">КОД ПРИГЛАШЕНИЯ</div>
+          <div style="font-size:24px; font-weight:700; letter-spacing:2px; color:#0369a1; margin-top:4px;">${code}</div>
+        </div>
+        <p style="font-size:13px; color:var(--muted);">Email для входа: <b>${email}</b></p>
+      `, () => {});
+    }, 100);
+  });
+  
+  window.toggleUserFields = () => {
+    const r = document.getElementById('mRole').value;
+    document.getElementById('fieldStudent').style.display = r === 'student' ? 'block' : 'none';
+    document.getElementById('fieldParent').style.display = r === 'parent' ? 'block' : 'none';
+    document.getElementById('fieldAdmin').style.display = r === 'admin' ? 'block' : 'none';
+  };
+}
+function delUser(id) {
+  if(confirm('Удалить?')) {
+    DB.users = DB.users.filter(u => u.id !== id);
+    saveDB(); switchPage('users');
+  }
+}
+
+/* ================= ЗВОНКИ ================= */
+function renderBells() {
+  let html = `<div class="page-title">Расписание звонков`;
+  if (SESSION.role === 'admin') html += `<button class="btn btn-sm" onclick="addBell()">+ Звонок</button>`;
+  html += `</div><div class="card">`;
+  DB.bells.forEach((b, i) => {
+    html += `<div class="list-item">
+      <div class="info"><div class="title">${b.lesson}-й урок</div><div class="desc">${b.time}</div></div>
+      ${SESSION.role === 'admin' ? `<button class="btn btn-sm btn-danger" onclick="delBell(${i})">✕</button>` : ''}
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+function addBell() {
+  openModal('Новый звонок', `
+    <label>Номер урока</label><input id="mBellNum" type="number" value="${DB.bells.length+1}">
+    <label>Время</label><input id="mBellTime" placeholder="08:30–09:15">
+  `, (bg) => {
+    const num = +bg.querySelector('#mBellNum').value;
+    const time = bg.querySelector('#mBellTime').value.trim();
+    if (!num || !time) return false;
+    if (DB.bells.some(b => b.lesson === num)) return alert('Урок с таким номером уже есть!');
+    DB.bells.push({ lesson: num, time });
+    DB.bells.sort((a,b) => a.lesson - b.lesson);
+    saveDB(); switchPage('bells');
+  });
+}
+function delBell(i) {
+  DB.bells.splice(i, 1);
+  saveDB(); switchPage('bells');
+}
+
+/* ================= РАСПИСАНИЕ ================= */
+function renderSchedule() {
+  let html = `<div class="page-title">Расписание`;
+  if (SESSION.role === 'admin') html += `<button class="btn btn-sm" onclick="addSchedule()">+ Урок</button>`;
+  html += `</div>`;
+  if (DB.schedule.length === 0) return html + empty('📅', 'Пусто.');
+
+  html += `<div class="table-wrap"><table>
+    <tr><th>День</th><th>Урок</th><th>Время</th><th>Класс</th><th>Предмет</th><th>Учитель</th><th>Онлайн</th>${SESSION.role === 'admin' ? '<th></th>' : ''}</tr>`;
+  
+  let filtered = DB.schedule;
+  if (SESSION.role === 'teacher') {
+    const myClass = DB.classes.find(c => c.homeroomTeacherId === SESSION.id);
+    filtered = DB.schedule.filter(s => s.teacherId === SESSION.id || (myClass && s.classId === myClass.id));
+  }
+  if (SESSION.role === 'student') filtered = DB.schedule.filter(s => s.classId === SESSION.classId);
+  if (SESSION.role === 'parent') {
+    const child = DB.users.find(u => u.id === SESSION.childId);
+    if (child) filtered = DB.schedule.filter(s => s.classId === child.classId);
+  }
+
+  filtered.sort((a,b) => a.day - b.day || a.lessonNumber - b.lessonNumber).forEach(s => {
+    const cls = DB.classes.find(c => c.id === s.classId);
+    const teacher = DB.users.find(u => u.id === s.teacherId);
+    const bell = DB.bells.find(b => b.lesson === s.lessonNumber);
+    const subjName = getSubjectName(s.subjectId);
+    const isMyLesson = SESSION.role === 'teacher' && s.teacherId === SESSION.id;
+    html += `<tr style="${isMyLesson ? 'background:#eff6ff;' : ''}">
+      <td>${DAYS[s.day]}</td>
+      <td>${s.lessonNumber}-й</td>
+      <td>${bell ? bell.time : '—'}</td>
+      <td>${cls ? cls.name : '—'}</td>
+      <td>${subjName} ${isMyLesson ? '👈' : ''} ${s.subgroup ? `<span class="badge bg-purple">${s.subgroup}</span>` : ''}</td>
+      <td>${teacher ? teacher.name : '—'}</td>
+      <td>${s.onlineLink ? `<a href="${s.onlineLink}" target="_blank" class="online-link">💻 Войти</a>` : '—'}</td>
+      ${SESSION.role === 'admin' ? `<td><button class="btn btn-sm btn-danger" onclick="delSchedule(${s.id})">✕</button></td>` : ''}
+    </tr>`;
+  });
+  html += `</table></div>`;
+  return html;
+}
+
+function addSchedule() {
+  if (DB.bells.length === 0) return alert('Сначала настройте звонки!');
+  if (DB.subjects.length === 0) return alert('Сначала создайте хотя бы один предмет!');
+  
+  const classOpts = DB.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  const teacherOpts = DB.users.filter(u=>u.role==='teacher' && u.pass).map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  const bellOpts = DB.bells.map(b => `<option value="${b.lesson}">${b.lesson}-й урок (${b.time})</option>`).join('');
+  const subjOpts = DB.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  
+  if (!classOpts || !teacherOpts) return alert('Нужен класс и хотя бы один активированный учитель');
+
+  openModal('Добавить урок', `
+    <label>Класс</label><select id="mSchClass">${classOpts}</select>
+    <label>День</label><select id="mSchDay">${[1,2,3,4,5,6].map(d => `<option value="${d}">${FULL_DAYS[d]}</option>`).join('')}</select>
+    <label>Номер урока</label><select id="mSchLesson">${bellOpts}</select>
+    <label>Предмет</label><select id="mSchSubj">${subjOpts}</select>
+    <label>Учитель</label><select id="mSchTeacher">${teacherOpts}</select>
+    <label>Подгруппа (необязательно)</label>
+    <select id="mSchSubgroup"><option value="">Вся группа</option><option value="1">1-я подгр.</option><option value="2">2-я подгр.</option></select>
+    <label>Ссылка на онлайн-урок (необязательно)</label>
+    <input id="mSchOnline" placeholder="https://...">
+  `, (bg) => {
+    const subjId = +bg.querySelector('#mSchSubj').value;
+    const day = +bg.querySelector('#mSchDay').value;
+    const lessonNum = +bg.querySelector('#mSchLesson').value;
+    const classId = +bg.querySelector('#mSchClass').value;
+    
+    if (!subjId) return alert('Выберите предмет');
+    
+    const conflict = DB.schedule.find(s => s.classId === classId && s.day === day && s.lessonNumber === lessonNum);
+    if (conflict) return alert('В этом классе уже есть урок на это время!');
+
+    const sg = bg.querySelector('#mSchSubgroup').value;
+    DB.schedule.push({
+      id: Date.now(), classId, day, lessonNumber: lessonNum, subjectId: subjId,
+      teacherId: +bg.querySelector('#mSchTeacher').value,
+      subgroup: sg ? +sg : null,
+      onlineLink: bg.querySelector('#mSchOnline').value.trim()
+    });
+    saveDB(); switchPage('schedule');
+  });
+}
+function delSchedule(id) {
+  DB.schedule = DB.schedule.filter(s => s.id !== id);
+  saveDB(); switchPage('schedule');
+}
+
+/* ================= ОТЧЁТЫ ================= */
+function renderReports() {
+  let html = `<div class="page-title">Отчёты и статистика</div>`;
+  html += `<div class="card"><h3>Средний балл по предметам</h3>`;
+  const subjectIds = [...new Set(DB.grades.map(g => g.subjectId))];
+  if (subjectIds.length === 0) html += `<p class="desc">Нет данных</p>`;
+  subjectIds.forEach(subjId => {
+    const subjName = getSubjectName(subjId);
+    const marks = DB.grades.filter(g => g.subjectId == subjId).flatMap(g => g.marks.map(m => m.val).map(Number).filter(n => !isNaN(n)));
+    if (marks.length === 0) return;
+    const avg = (marks.reduce((a,b)=>a+b,0)/marks.length);
+    const pct = (avg/5*100).toFixed(0);
+    html += `<div style="margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; font-size:14px;">
+        <span>${subjName}</span><b>${avg.toFixed(2)}</b>
+      </div>
+      <div class="stat-bar"><div class="stat-bar-fill" style="width:${pct}%; background:${avg >= 4 ? '#16a34a' : avg >= 3 ? '#ca8a04' : '#dc2626'};"></div></div>
+    </div>`;
+  });
+  html += `</div>`;
+  
+  html += `<div class="card"><h3>СОУ (Степень обученности)</h3>`;
+  const allMarks = DB.grades.flatMap(g => g.marks.map(m => m.val).map(Number).filter(n => !isNaN(n)));
+  if (allMarks.length > 0) {
+    const five = allMarks.filter(m => m === 5).length;
+    const four = allMarks.filter(m => m === 4).length;
+    const three = allMarks.filter(m => m === 3).length;
+    const two = allMarks.filter(m => m === 2).length;
+    const total = allMarks.length;
+    
+    const percent5 = ((five * 100) / total).toFixed(1);
+    const percent4 = ((four * 100) / total).toFixed(1);
+    const percent3 = ((three * 100) / total).toFixed(1);
+    const percent2 = ((two * 100) / total).toFixed(1);
+    
+    const sou = ((5*five + 4*four + 3*three + 2*two) / (5*total) * 100).toFixed(1);
+    
+    html += `<div class="stat-item"><span>Отличники (5):</span><b>${five} (${percent5}%)</b></div>`;
+    html += `<div class="stat-item"><span>Хорошисты (4):</span><b>${four} (${percent4}%)</b></div>`;
+    html += `<div class="stat-item"><span>Троечники (3):</span><b>${three} (${percent3}%)</b></div>`;
+    html += `<div class="stat-item"><span>Двоечники (2):</span><b>${two} (${percent2}%)</b></div>`;
+    html += `<div class="stat-item" style="margin-top:8px; padding-top:12px; border-top:2px solid var(--border);"><span><b>СОУ:</b></span><b style="color:var(--primary); font-size:16px;">${sou}%</b></div>`;
+    html += `<div class="stat-item"><span><b>Качество знаний:</b></span><b style="color:var(--green);">${(parseFloat(percent5) + parseFloat(percent4)).toFixed(1)}%</b></div>`;
+  } else {
+    html += `<p class="desc">Нет оценок</p>`;
+  }
+  html += `</div>`;
+  
+  if (SESSION.role === 'teacher' || SESSION.role === 'admin') {
+    html += `<div class="card"><h3>Рейтинг учеников</h3>`;
+    const studentAvgs = DB.users.filter(u => u.role === 'student').map(s => {
+      const marks = DB.grades.filter(g => g.studentId === s.id).flatMap(g => g.marks.map(m => m.val).map(Number).filter(n => !isNaN(n)));
+      return { name: s.name, avg: marks.length ? marks.reduce((a,b)=>a+b,0)/marks.length : 0, count: marks.length };
+    }).filter(s => s.count > 0).sort((a,b) => b.avg - a.avg);
+    if (studentAvgs.length === 0) html += `<p class="desc">Нет оценок</p>`;
+    studentAvgs.forEach((s, i) => {
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}.`;
+      html += `<div class="list-item">
+        <div class="info"><div class="title">${medal} ${s.name}</div></div>
+        <div class="badge bg-blue">${s.avg.toFixed(2)}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  return html;
+}
+
+/* ================= ЭКСПОРТ / ИМПОРТ ================= */
+function renderExport() {
+  return `<div class="page-title">Экспорт и импорт данных</div>
+    <div class="card">
+      <h3>📥 Выгрузка базы школы</h3>
+      <p class="desc" style="margin-bottom:16px;">Скачать JSON-файл со всей базой.</p>
+      <button class="btn" onclick="exportDB()">Скачать JSON</button>
+    </div>
+    <div class="card">
+      <h3>📤 Восстановление из файла</h3>
+      <p class="desc" style="margin-bottom:16px;">Загрузите ранее сохраненный JSON-файл. <b>Внимание:</b> текущие данные будут перезаписаны!</p>
+      <div class="file-upload-area" onclick="document.getElementById('fileInput').click()">
+        <div style="font-size:32px; margin-bottom:8px;">📁</div>
+        <div style="font-weight:600; color:var(--primary);">Нажмите, чтобы выбрать файл</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;">или перетащите сюда (JSON)</div>
+        <input type="file" id="fileInput" accept=".json" style="display:none;" onchange="handleFileUpload(event)">
+      </div>
+      <div id="importStatus" style="margin-top:12px; font-size:14px;"></div>
+    </div>
+    <div class="card">
+      <h3 style="color:var(--red);">⚠️ Опасная зона</h3>
+      <button class="btn btn-danger" onclick="resetDB()">🗑 Сбросить всё</button>
+    </div>`;
+}
+function exportDB() {
+  const data = JSON.stringify(DB, null, 2);
+  const blob = new Blob([data], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'school_backup_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const importedData = JSON.parse(e.target.result);
+      if (!importedData.users || !importedData.classes || !importedData.schedule || !importedData.subjects) {
+        throw new Error('Неверный формат файла. Возможно, он от старой версии.');
+      }
+      if (confirm('Восстановить базу? Текущие данные будут перезаписаны!')) {
+        DB = importedData;
+        saveDB();
+        document.getElementById('importStatus').innerHTML = `<span style="color:var(--green); font-weight:600;">✅ База восстановлена!</span>`;
+        setTimeout(() => { logout(); location.reload(); }, 1500);
+      }
+    } catch (err) {
+      document.getElementById('importStatus').innerHTML = `<span style="color:var(--red);">❌ Ошибка: ${err.message}</span>`;
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+function resetDB() {
+  if (confirm('СБРОСИТЬ ВСЁ?')) {
+    DB = getDefaultDB();
+    saveDB();
+    location.reload();
+  }
+}
+
+/* ================= УЧИТЕЛЬ: МОЙ КЛАСС ================= */
+function renderTeacherMyClass() {
+  const myClass = DB.classes.find(c => c.homeroomTeacherId === SESSION.id);
+  let html = `<div class="page-title">Мой класс</div>`;
+  if (!myClass) return html + empty('🏫', 'Вы не классный руководитель.');
+  
+  html += `<div class="card"><h3>${myClass.name}</h3>
+    <p style="font-size:14px;">Учеников: <b>${DB.users.filter(u => u.classId === myClass.id).length}</b></p></div>`;
+  
+  html += `<div class="card"><h3>Ученики, пропуски и замечания</h3>`;
+  const students = DB.users.filter(u => u.role === 'student' && u.classId === myClass.id);
+  if (students.length === 0) html += `<p class="desc">Пусто.</p>`;
+  students.forEach(s => {
+    const notes = DB.notes.filter(n => n.studentId === s.id);
+    const myAttendance = DB.attendance.filter(a => a.studentId === s.id);
+    const absentOk = myAttendance.filter(a => a.status === 'absent_ok').length;
+    const absentBad = myAttendance.filter(a => a.status === 'absent_bad').length;
+    const sick = myAttendance.filter(a => a.status === 'sick').length;
+    
+    html += `<div class="list-item" style="flex-direction:column; align-items:stretch;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <div class="title">${s.name} ${s.subgroup ? `<span class="badge bg-purple">${s.subgroup}</span>` : ''}</div>
+        <div class="actions">
+          <button class="btn btn-sm btn-gray" onclick="addNote(${s.id}, 'note')">📝 Заметка</button>
+          <button class="btn btn-sm btn-yellow" onclick="addNote(${s.id}, 'warning')">⚠️ Замечание</button>
+        </div>
+      </div>
+      ${absentOk + absentBad + sick > 0 ? `<div style="margin-top:6px; font-size:12px;">Пропуски: <span class="badge bg-yellow">ув. ${absentOk}</span> <span class="badge bg-red">неув. ${absentBad}</span> <span class="badge bg-blue">болезнь ${sick}</span></div>` : ''}
+      ${notes.length > 0 ? `<div style="margin-top:6px;">${notes.map(n => `<div style="font-size:12px; color:var(--muted); padding:4px 8px; background:${n.type === 'warning' ? '#fef9c3' : '#f0f9ff'}; border-radius:4px; margin-top:4px;">${n.type === 'warning' ? '⚠️' : '📝'} ${n.date}: ${n.text}</div>`).join('')}</div>` : ''}
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function addNote(studentId, type) {
+  openModal(type === 'warning' ? 'Замечание' : 'Заметка', `<label>Текст</label><textarea id="mNote"></textarea>`, (bg) => {
+    const text = bg.querySelector('#mNote').value.trim();
+    if (!text) return false;
+    DB.notes.push({ id: Date.now(), studentId, teacherId: SESSION.id, text, date: new Date().toLocaleDateString('ru-RU'), type });
+    saveDB(); switchPage('myclass');
+  });
+}
+
+/* ================= УЧИТЕЛЬ: ЖУРНАЛ ================= */
+function renderTeacherJournal() {
+  const myClassIds = [...new Set(DB.schedule.filter(s => s.teacherId === SESSION.id).map(s => s.classId))];
+  let html = `<div class="page-title">Журнал</div>`;
+  if (myClassIds.length === 0) return html + empty('📖', 'Нет классов в расписании.');
+  
+  html += `<div class="card"><label>Класс:</label>
+    <select id="teacherSelectClass" onchange="renderTeacherJournalData(this.value)" style="padding:10px; border-radius:8px; border:1px solid #ccc; width:100%;">
+      ${myClassIds.map(id => `<option value="${id}">${DB.classes.find(x => x.id === id).name}</option>`).join('')}
+    </select></div>
+  <div id="teacherJournalArea"></div>`;
+  
+  currentJournalSubject = null; 
+  setTimeout(() => renderTeacherJournalData(myClassIds[0]), 10);
+  return html;
+}
+
+function renderTeacherJournalData(classId) {
+  const area = document.getElementById('teacherJournalArea');
+  if (!area) return;
+  
+  const mySubjectIds = [...new Set(DB.schedule.filter(s => s.teacherId === SESSION.id && s.classId === +classId).map(s => s.subjectId))];
+  
+  if (mySubjectIds.length === 0) { area.innerHTML = `<p class="desc">Вы не ведете предметы в этом классе.</p>`; return; }
+
+  if (!currentJournalSubject || !mySubjectIds.includes(currentJournalSubject)) {
+    currentJournalSubject = mySubjectIds[0];
+  }
+
+  let weekNav = `<div class="week-nav">
+    <button onclick="changeWeek(-1)">&lt; Предыдущая</button>
+    <span class="current-week">${getWeekRangeText(currentWeekOffset)}</span>
+    <button onclick="changeWeek(1)">Следующая &gt;</button>
+  </div>`;
+
+  let subjectTabs = '';
+  if (mySubjectIds.length > 1) {
+    subjectTabs = `<div class="subject-tabs">
+      ${mySubjectIds.map(subjId => `
+        <div class="subject-tab ${subjId === currentJournalSubject ? 'active' : ''}" onclick="switchJournalSubject(${subjId}, ${classId})">
+          ${getSubjectName(subjId)}
+        </div>
+      `).join('')}
+    </div>`;
+  }
+
+  const students = DB.users.filter(u => u.role === 'student' && u.classId === +classId);
+  
+  let allDates = new Set();
+  students.forEach(st => {
+    let rec = DB.grades.find(g => g.studentId === st.id && g.subjectId == currentJournalSubject && g.teacherId === SESSION.id);
+    if (rec && rec.marks) {
+      rec.marks.forEach(m => { if (m.date) allDates.add(m.date); });
+    }
+  });
+  
+  for (let d = 1; d <= 6; d++) {
+    allDates.add(getDateForDay(d, currentWeekOffset));
+  }
+  
+  let sortedDates = Array.from(allDates).sort((a,b) => {
+    let p1 = a.split('.').reverse().join('-');
+    let p2 = b.split('.').reverse().join('-');
+    return p1.localeCompare(p2);
+  });
+
+  let tableHtml = `<div class="table-wrap"><table class="journal">
+    <thead>
+      <tr>
+        <th class="col-subject" style="text-align:left;">Ученик</th>
+        ${sortedDates.map(d => `<th class="col-date">${d}</th>`).join('')}
+        <th style="width:36px;"></th>
+        <th class="th-avg col-avg" style="width:60px;">Средняя</th>
+        <th class="th-final col-final" style="width:45px;">II</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  students.forEach(st => {
+    let rec = DB.grades.find(g => g.studentId === st.id && g.subjectId == currentJournalSubject && g.teacherId === SESSION.id);
+    
+    let numericMarks = [];
+    if (rec && rec.marks) {
+      numericMarks = rec.marks.map(m => m.val).filter(v => !isNaN(v) && v !== '' && v !== 'Н' && v !== 'ХОР').map(Number);
+    }
+    const avg = numericMarks.length ? (numericMarks.reduce((a,b)=>a+b,0)/numericMarks.length).toFixed(2) : '';
+
+    tableHtml += `<tr>
+      <td class="col-subject">${st.name}</td>`;
+      
+    sortedDates.forEach(date => {
+      let markObj = null;
+      if (rec && rec.marks) {
+        markObj = rec.marks.find(m => m.date === date);
+      }
+      if (markObj) {
+        tableHtml += `<td class="mark-cell has-mark" onclick="editMark(${st.id}, '${currentJournalSubject}', '${date}')">
+          <span class="mark-badge ${getMarkClass(markObj.val)}">${markObj.val}</span>
+        </td>`;
+      } else {
+        tableHtml += `<td class="mark-cell" onclick="addMark(${st.id}, '${currentJournalSubject}', '${date}')"></td>`;
+      }
+    });
+
+    tableHtml += `<td style="background:#f8fafc; cursor:pointer;" onclick="addMark(${st.id}, '${currentJournalSubject}', null)">+</td>`;
+    
+    tableHtml += `<td class="col-avg">${avg}</td>`;
+    
+    let finalVal = rec && rec.final ? rec.final : '';
+    tableHtml += `<td class="col-final" onclick="setFinal(${st.id}, '${currentJournalSubject}')">${finalVal}</td>`;
+    
+    tableHtml += `</tr>`;
+  });
+
+  tableHtml += `</tbody></table></div>`;
+  
+  const legend = `<div style="font-size:11px; color:var(--muted); margin-bottom:12px; padding:0 4px;">
+    * Оценки: 5, 4, 3, 2. Пропуск: Н. Зачёт: ХОР.<br>
+    * Поведение: ПР (примерное), ХОР (хорошее), УД (удовл.), Н/У (неудовл.).<br>
+    * Нажмите на "+" справа, чтобы добавить оценку.
+  </div>`;
+
+  area.innerHTML = weekNav + subjectTabs + legend + tableHtml;
+}
+
+function switchJournalSubject(subjectId, classId) {
+  currentJournalSubject = subjectId;
+  renderTeacherJournalData(classId);
+}
+
+function addMark(studentId, subjectId, presetDate) {
+  const today = new Date();
+  const defaultDate = presetDate || `${String(today.getDate()).padStart(2,'0')}.${String(today.getMonth()+1).padStart(2,'0')}`;
+  
+  openModal('Выставить оценку', `
+    <label>Оценка / Поведение</label>
+    <select id="mGradeVal">
+      <optgroup label="Оценки по предмету">
+        <option value="5">5 (Отлично)</option>
+        <option value="4">4 (Хорошо)</option>
+        <option value="3">3 (Удовл.)</option>
+        <option value="2">2 (Неуд.)</option>
+        <option value="Н">Н (Пропуск)</option>
+        <option value="ХОР">ХОР (Зачёт)</option>
+      </optgroup>
+      <optgroup label="Поведение">
+        <option value="ПР">ПР (Примерное)</option>
+        <option value="ХОР">ХОР (Хорошее)</option>
+        <option value="УД">УД (Удовл.)</option>
+        <option value="Н/У">Н/У (Неудовл.)</option>
+      </optgroup>
+    </select>
+    <label>Дата (можно изменить)</label>
+    <input id="mGradeDate" value="${defaultDate}" placeholder="ДД.ММ">
+    <label>Тема урока (необязательно)</label>
+    <input id="mGradeTopic" placeholder="Например: Квадратные уравнения">
+  `, (bg) => {
+    const val = bg.querySelector('#mGradeVal').value;
+    const date = bg.querySelector('#mGradeDate').value.trim();
+    const topic = bg.querySelector('#mGradeTopic').value.trim();
+    
+    if (!date) return alert('Введите дату');
+    
+    let rec = DB.grades.find(g => g.studentId === studentId && g.subjectId == subjectId && g.teacherId === SESSION.id);
+    if(!rec) { rec = { id: Date.now(), studentId, subjectId, teacherId: SESSION.id, marks: [], final: '', topics: [] }; DB.grades.push(rec); }
+    
+    const existingIdx = rec.marks.findIndex(m => m.date === date);
+    if (existingIdx >= 0) {
+      rec.marks[existingIdx].val = val;
+    } else {
+      rec.marks.push({ val, date });
+    }
+    
+    if (topic) {
+      if (!rec.topics) rec.topics = [];
+      rec.topics.push(topic);
+    }
+    
+    saveDB();
+    const cls = document.getElementById('teacherSelectClass').value;
+    renderTeacherJournalData(cls);
+  });
+}
+
+function editMark(studentId, subjectId, date) {
+  let rec = DB.grades.find(g => g.studentId === studentId && g.subjectId == subjectId && g.teacherId === SESSION.id);
+  let markObj = rec && rec.marks ? rec.marks.find(m => m.date === date) : null;
+  
+  if (!markObj) return addMark(studentId, subjectId, date);
+
+  openModal('Редактировать оценку', `
+    <label>Оценка / Поведение</label>
+    <select id="mGradeVal">
+      <optgroup label="Оценки по предмету">
+        <option value="5" ${markObj.val === '5' ? 'selected' : ''}>5 (Отлично)</option>
+        <option value="4" ${markObj.val === '4' ? 'selected' : ''}>4 (Хорошо)</option>
+        <option value="3" ${markObj.val === '3' ? 'selected' : ''}>3 (Удовл.)</option>
+        <option value="2" ${markObj.val === '2' ? 'selected' : ''}>2 (Неуд.)</option>
+        <option value="Н" ${markObj.val === 'Н' ? 'selected' : ''}>Н (Пропуск)</option>
+        <option value="ХОР" ${markObj.val === 'ХОР' ? 'selected' : ''}>ХОР (Зачёт)</option>
+      </optgroup>
+      <optgroup label="Поведение">
+        <option value="ПР" ${markObj.val === 'ПР' ? 'selected' : ''}>ПР (Примерное)</option>
+        <option value="ХОР" ${markObj.val === 'ХОР' ? 'selected' : ''}>ХОР (Хорошее)</option>
+        <option value="УД" ${markObj.val === 'УД' ? 'selected' : ''}>УД (Удовл.)</option>
+        <option value="Н/У" ${markObj.val === 'Н/У' ? 'selected' : ''}>Н/У (Неудовл.)</option>
+      </optgroup>
+    </select>
+    <label>Дата</label>
+    <input id="mGradeDate" value="${markObj.date}">
+    <button class="btn btn-danger" style="margin-top:16px; width:100%;" onclick="deleteMark(${studentId}, ${subjectId}, '${date}')">Удалить оценку</button>
+  `, (bg) => {
+    const newVal = bg.querySelector('#mGradeVal').value;
+    const newDate = bg.querySelector('#mGradeDate').value.trim();
+    if (!newDate) return alert('Введите дату');
+    
+    markObj.val = newVal;
+    markObj.date = newDate;
+    saveDB();
+    const cls = document.getElementById('teacherSelectClass').value;
+    renderTeacherJournalData(cls);
+  });
+}
+
+function deleteMark(studentId, subjectId, date) {
+  let rec = DB.grades.find(g => g.studentId === studentId && g.subjectId == subjectId && g.teacherId === SESSION.id);
+  if (rec && rec.marks) {
+    rec.marks = rec.marks.filter(m => m.date !== date);
+  }
+  saveDB();
+  document.querySelector('.modal-bg').remove();
+  const cls = document.getElementById('teacherSelectClass').value;
+  renderTeacherJournalData(cls);
+}
+
+function setFinal(studentId, subjectId) {
+  let rec = DB.grades.find(g => g.studentId === studentId && g.subjectId == subjectId && g.teacherId === SESSION.id);
+  const current = rec && rec.final ? rec.final : '';
+  
+  openModal('Итоговая оценка за четверть', `
+    <label>Оценка</label>
+    <select id="mFinalVal">
+      <option value="">— Нет —</option>
+      <option value="5" ${current === '5' ? 'selected' : ''}>5</option>
+      <option value="4" ${current === '4' ? 'selected' : ''}>4</option>
+      <option value="3" ${current === '3' ? 'selected' : ''}>3</option>
+      <option value="2" ${current === '2' ? 'selected' : ''}>2</option>
+    </select>
+  `, (bg) => {
+    const val = bg.querySelector('#mFinalVal').value;
+    if (!rec) {
+      rec = { id: Date.now(), studentId, subjectId, teacherId: SESSION.id, marks: [], final: val };
+      DB.grades.push(rec);
+    } else {
+      rec.final = val;
+    }
+    saveDB();
+    const cls = document.getElementById('teacherSelectClass').value;
+    renderTeacherJournalData(cls);
+  });
+}
+
+/* ================= УЧИТЕЛЬ: КТП ================= */
+function renderKTP() {
+  let html = `<div class="page-title">КТП <button class="btn btn-sm" onclick="addKTP()">+ Запись</button></div>`;
+  const myKTP = DB.ktp.filter(k => k.teacherId === SESSION.id);
+  if (myKTP.length === 0) return html + empty('📋', 'Нет записей КТП. Создайте первую!');
+  
+  const grouped = {};
+  myKTP.forEach(k => {
+    const key = `${DB.classes.find(c => c.id === k.classId)?.name} - ${getSubjectName(k.subjectId)}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(k);
+  });
+  
+  Object.entries(grouped).forEach(([key, items]) => {
+    html += `<div class="card"><h3>${key}</h3>`;
+    items.sort((a,b) => a.date.localeCompare(b.date)).forEach(k => {
+      html += `<div class="list-item">
+        <div class="info">
+          <div class="desc">${k.date}</div>
+          <div class="title">${k.topic}</div>
+          ${k.hw ? `<div class="desc">ДЗ: ${k.hw}</div>` : ''}
+        </div>
+        <button class="btn btn-sm btn-danger" onclick="delKTP(${k.id})">✕</button>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  return html;
+}
+
+function addKTP() {
+  const myClassIds = [...new Set(DB.schedule.filter(s => s.teacherId === SESSION.id).map(s => s.classId))];
+  if (myClassIds.length === 0) return alert('Сначала настройте расписание');
+  
+  const classOpts = myClassIds.map(id => `<option value="${id}">${DB.classes.find(c => c.id === id).name}</option>`).join('');
+  const mySubjIds = [...new Set(DB.schedule.filter(s => s.teacherId === SESSION.id).map(s => s.subjectId))];
+  const subjOpts = mySubjIds.map(id => `<option value="${id}">${getSubjectName(id)}</option>`).join('');
+  
+  openModal('Новая запись КТП', `
+    <label>Класс</label><select id="mKtpClass">${classOpts}</select>
+    <label>Предмет</label><select id="mKtpSubj">${subjOpts}</select>
+    <label>Дата</label><input id="mKtpDate" type="date" value="${new Date().toISOString().slice(0,10)}">
+    <label>Тема урока</label><input id="mKtpTopic">
+    <label>Домашнее задание (необязательно)</label><textarea id="mKtpHw"></textarea>
+  `, (bg) => {
+    const subjId = +bg.querySelector('#mKtpSubj').value;
+    const topic = bg.querySelector('#mKtpTopic').value.trim();
+    if (!subjId || !topic) return false;
+    DB.ktp.push({
+      id: Date.now(), teacherId: SESSION.id,
+      classId: +bg.querySelector('#mKtpClass').value,
+      subjectId: subjId, date: bg.querySelector('#mKtpDate').value,
+      topic, hw: bg.querySelector('#mKtpHw').value.trim()
+    });
+    saveDB(); switchPage('ktp');
+  });
+}
+
+function delKTP(id) {
+  DB.ktp = DB.ktp.filter(k => k.id !== id);
+  saveDB(); switchPage('ktp');
+}
+
+/* ================= УЧЕНИК/РОДИТЕЛЬ: ДНЕВНИК ================= */
+function renderStudentDiary() {
+  const st = SESSION.role === 'parent' ? DB.users.find(u => u.id === SESSION.childId) : SESSION;
+  let html = `<div class="page-title">Дневник ${SESSION.role === 'parent' ? '— ' + st.name : ''}</div>`;
+  
+  html += `<div class="week-nav">
+    <button onclick="changeWeek(-1)">&lt; Предыдущая</button>
+    <span class="current-week">${getWeekRangeText(currentWeekOffset)}</span>
+    <button onclick="changeWeek(1)">Следующая &gt;</button>
+  </div>`;
+
+  const mySchedule = DB.schedule.filter(s => s.classId === st.classId && (!s.subgroup || s.subgroup === st.subgroup));
+  if (mySchedule.length === 0) return html + empty('📖', 'Нет расписания.');
+  
+  [1,2,3,4,5,6].forEach(d => {
+    const lessons = mySchedule.filter(s => s.day === d).sort((a,b)=>a.lessonNumber - b.lessonNumber);
+    if (lessons.length === 0) return;
+    
+    const dateStr = getDateForDay(d, currentWeekOffset);
+    const isToday = (currentWeekOffset === 0 && new Date().getDay() === d);
+    
+    html += `<div class="card" style="${isToday ? 'border: 2px solid var(--primary);' : ''}">
+      <h3>${FULL_DAYS[d]}, ${dateStr} ${isToday ? '<span class="badge bg-blue">Сегодня</span>' : ''}</h3>`;
+    lessons.forEach(l => {
+      const bell = DB.bells.find(b => b.lesson === l.lessonNumber);
+      const hwRec = DB.homework.find(h => h.classId === st.classId && h.subjectId == l.subjectId);
+      const hwText = hwRec ? hwRec.text : 'Без задания';
+      
+      html += `<div class="list-item"><div class="info">
+        <div class="desc">${bell ? bell.time : ''}</div>
+        <div class="title">${getSubjectName(l.subjectId)} ${l.onlineLink ? `<a href="${l.onlineLink}" target="_blank" class="online-link">💻</a>` : ''}</div>
+        <div style="font-size:13px; color:#475569; margin-top:4px;">🏠 ${hwText}</div>
+      </div></div>`;
+    });
+    html += `</div>`;
+  });
+  
+  const warnings = DB.notes.filter(n => n.studentId === st.id && n.type === 'warning');
+  if (warnings.length > 0) {
+    html += `<div class="card"><h3>⚠️ Замечания</h3>`;
+    warnings.forEach(n => {
+      const teacher = DB.users.find(u => u.id === n.teacherId);
+      html += `<div class="list-item">
+        <div class="info"><div class="desc">${n.date} · ${teacher ? teacher.name : '?'}</div><div class="title">${n.text}</div></div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  return html;
+}
+
+/* ================= УЧЕНИК/РОДИТЕЛЬ: ОЦЕНКИ ================= */
+function renderStudentProgress() {
+  const st = SESSION.role === 'parent' ? DB.users.find(u => u.id === SESSION.childId) : SESSION;
+  let html = `<div class="page-title">Оценки ${SESSION.role === 'parent' ? '— ' + st.name : ''}</div>`;
+  
+  const myGrades = DB.grades.filter(g => g.studentId === st.id);
+  if (myGrades.length === 0) return html + empty('📊', 'Нет оценок.');
+  
+  let allDates = new Set();
+  myGrades.forEach(rec => {
+    if (rec.marks) {
+      rec.marks.forEach(m => { if (m.date) allDates.add(m.date); });
+    }
+  });
+  let sortedDates = Array.from(allDates).sort((a,b) => {
+    let p1 = a.split('.').reverse().join('-');
+    let p2 = b.split('.').reverse().join('-');
+    return p1.localeCompare(p2);
+  });
+
+  let tableHtml = `<div class="table-wrap"><table class="journal">
+    <thead>
+      <tr>
+        <th class="col-subject" style="text-align:left;">Предмет</th>
+        ${sortedDates.map(d => `<th class="col-date">${d}</th>`).join('')}
+        <th class="th-avg col-avg" style="width:60px;">Средняя</th>
+        <th class="th-final col-final" style="width:45px;">II</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  myGrades.forEach(rec => {
+    let numericMarks = [];
+    if (rec.marks) {
+      numericMarks = rec.marks.map(m => m.val).filter(v => !isNaN(v) && v !== '' && v !== 'Н' && v !== 'ХОР' && v !== 'ПР' && v !== 'УД' && v !== 'Н/У').map(Number);
+    }
+    const avg = numericMarks.length ? (numericMarks.reduce((a,b)=>a+b,0)/numericMarks.length).toFixed(2) : '';
+
+    tableHtml += `<tr>
+      <td class="col-subject">${getSubjectName(rec.subjectId)}</td>`;
+      
+    sortedDates.forEach(date => {
+      let markObj = null;
+      if (rec.marks) {
+        markObj = rec.marks.find(m => m.date === date);
+      }
+      if (markObj) {
+        tableHtml += `<td class="mark-cell has-mark">
+          <span class="mark-badge ${getMarkClass(markObj.val)}">${markObj.val}</span>
+        </td>`;
+      } else {
+        tableHtml += `<td class="mark-cell"></td>`;
+      }
+    });
+
+    tableHtml += `<td class="col-avg">${avg}</td>`;
+    
+    let finalVal = rec.final ? rec.final : '';
+    tableHtml += `<td class="col-final">${finalVal}</td>`;
+    
+    tableHtml += `</tr>`;
+  });
+
+  tableHtml += `</tbody></table></div>`;
+  
+  const legend = `<div style="font-size:11px; color:var(--muted); margin-bottom:12px; padding:0 4px;">
+    * Красная колонка "II" — итоговая оценка за четверть.<br>
+    * Оценки поведения (ПР, УД, Н/У) не влияют на средний балл.
+  </div>`;
+
+  return html + legend + tableHtml;
+}
+
+/* ================= УЧЕНИК/РОДИТЕЛЬ: ПОРТФОЛИО ================= */
+function renderPortfolio() {
+  const st = SESSION.role === 'parent' ? DB.users.find(u => u.id === SESSION.childId) : SESSION;
+  let html = `<div class="page-title">Портфолио ${SESSION.role === 'parent' ? '— ' + st.name : ''}</div>`;
+  
+  if (SESSION.role === 'student') {
+    html += `<button class="btn btn-sm" onclick="addPortfolioItem()" style="margin-bottom:16px;">+ Добавить достижение</button>`;
+  }
+  
+  const items = DB.portfolio.filter(p => p.studentId === st.id);
+  if (items.length === 0) return html + empty('🏆', 'Портфолио пусто.');
+  
+  html += `<div class="card">`;
+  items.forEach(p => {
+    html += `<div class="list-item">
+      <div class="info">
+        <div class="title">${p.title}</div>
+        <div class="desc">${p.category} · ${p.date} ${p.points ? '· ' + p.points + ' баллов' : ''}</div>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function addPortfolioItem() {
+  openModal('Добавить достижение', `
+    <label>Название</label><input id="mPortTitle" placeholder="Олимпиада по математике">
+    <label>Категория</label>
+    <select id="mPortCat">
+      <option>Олимпиада</option>
+      <option>Конкурс</option>
+      <option>Спорт</option>
+      <option>Творчество</option>
+      <option>Другое</option>
+    </select>
+    <label>Дата</label><input id="mPortDate" type="date" value="${new Date().toISOString().slice(0,10)}">
+    <label>Баллы (необязательно)</label><input id="mPortPoints" type="number">
+  `, (bg) => {
+    const title = bg.querySelector('#mPortTitle').value.trim();
+    if (!title) return false;
+    DB.portfolio.push({
+      id: Date.now(), studentId: SESSION.id, title,
+      category: bg.querySelector('#mPortCat').value,
+      date: bg.querySelector('#mPortDate').value,
+      points: +bg.querySelector('#mPortPoints').value || 0
+    });
+    saveDB(); switchPage('portfolio');
+  });
+}
+
+/* ================= СООБЩЕНИЯ ================= */
+function renderMessages() {
+  let html = `<div class="page-title">Сообщения</div>`;
+  let possibleContacts = [];
+  if (SESSION.role === 'student') {
+    const st = SESSION;
+    const myTeachers = [...new Set(DB.schedule.filter(s => s.classId === st.classId).map(s => s.teacherId))];
+    possibleContacts = DB.users.filter(u => myTeachers.includes(u.id));
+  } else if (SESSION.role === 'parent') {
+    const child = DB.users.find(u => u.id === SESSION.childId);
+    if (child) {
+      const myTeachers = [...new Set(DB.schedule.filter(s => s.classId === child.classId).map(s => s.teacherId))];
+      possibleContacts = DB.users.filter(u => myTeachers.includes(u.id));
+    }
+  } else if (SESSION.role === 'teacher') {
+    const myClasses = [...new Set(DB.schedule.filter(s => s.teacherId === SESSION.id).map(s => s.classId))];
+    possibleContacts = DB.users.filter(u => (u.role === 'student' && myClasses.includes(u.classId)) || (u.role === 'parent' && DB.users.find(x => x.id === u.childId)?.classId && myClasses.includes(DB.users.find(x => x.id === u.childId).classId)));
+  } else if (SESSION.role === 'admin') {
+    possibleContacts = DB.users.filter(u => u.id !== SESSION.id);
+  }
+  
+  if (possibleContacts.length === 0) return html + empty('✉️', 'Нет контактов.');
+  
+  html += `<div class="card"><h3>Выберите собеседника</h3>`;
+  possibleContacts.forEach(c => {
+    const unread = DB.messages.filter(m => m.fromId === c.id && m.toId === SESSION.id && !m.read).length;
+    html += `<div class="list-item" onclick="openChat(${c.id})" style="cursor:pointer;">
+      <div class="info">
+        <div class="title">${c.name} ${unread ? `<span class="badge bg-red">${unread}</span>` : ''}</div>
+        <div class="desc">${getRoleName(c.role)}</div>
+      </div>
+      <button class="btn btn-sm">Открыть</button>
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function openChat(contactId) {
+  const contact = DB.users.find(u => u.id === contactId);
+  const msgs = DB.messages.filter(m => (m.fromId === SESSION.id && m.toId === contactId) || (m.fromId === contactId && m.toId === SESSION.id));
+  msgs.forEach(m => { if (m.toId === SESSION.id) m.read = true; });
+  saveDB();
+  
+  const chatHTML = msgs.map(m => {
+    const mine = m.fromId === SESSION.id;
+    return `<div class="chat-msg ${mine ? 'mine' : 'theirs'}">${m.text}<div class="time">${m.date}</div></div>`;
+  }).join('') || '<p class="desc" style="text-align:center;">Нет сообщений</p>';
+  
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `
+    <div class="modal">
+      <h3>Чат с ${contact.name}</h3>
+      <div class="chat-container" id="chatContainer">${chatHTML}</div>
+      <div style="display:flex; gap:8px;">
+        <input id="chatInput" placeholder="Сообщение..." style="flex:1; padding:10px; border:1px solid #ccc; border-radius:8px;">
+        <button class="btn" onclick="sendMsg(${contactId})">→</button>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="this.closest('.modal-bg').remove(); updateNotifDot(); switchPage('messages');">Закрыть</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(bg);
+  setTimeout(() => { const cc = document.getElementById('chatContainer'); if (cc) cc.scrollTop = cc.scrollHeight; }, 50);
+}
+
+function sendMsg(toId) {
+  const text = document.getElementById('chatInput').value.trim();
+  if (!text) return;
+  DB.messages.push({
+    id: Date.now(), fromId: SESSION.id, toId, text, read: false,
+    date: new Date().toLocaleString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  });
+  saveDB();
+  document.querySelector('.modal-bg').remove();
+  openChat(toId);
+  updateNotifDot();
+}
+
+/* ================= ПРОФИЛЬ ================= */
+function renderProfile() {
+  const cls = DB.classes.find(c => c.id === SESSION.classId);
+  const homeroomClass = DB.classes.find(c => c.homeroomTeacherId === SESSION.id);
+  const child = SESSION.childId ? DB.users.find(u => u.id === SESSION.childId) : null;
+  
+  return `
+    <div class="page-title">Профиль</div>
+    <div class="card">
+      <h3>${SESSION.name}</h3>
+      <p><b>Email:</b> ${SESSION.email}</p>
+      <p><b>Роль:</b> ${getRoleName(SESSION.role)}</p>
+      ${cls ? `<p><b>Класс:</b> ${cls.name}</p>` : ''}
+      ${SESSION.subgroup ? `<p><b>Подгруппа:</b> ${SESSION.subgroup}</p>` : ''}
+      ${homeroomClass ? `<p><b>Классное руководство:</b> ${homeroomClass.name}</p>` : ''}
+      ${child ? `<p><b>Ребёнок:</b> ${child.name}</p>` : ''}
+      <div class="actions" style="margin-top:16px;">
+        <button class="btn btn-sm" onclick="editProfile()">✏️ Редактировать</button>
+        <button class="btn btn-sm btn-gray" onclick="changePass()">🔒 Пароль</button>
+        <button class="btn btn-sm btn-danger" onclick="logout()">Выйти</button>
+      </div>
+    </div>
+  `;
+}
+
+function editProfile() {
+  openModal('Редактировать профиль', `
+    <label>ФИО</label><input id="mProfName" value="${SESSION.name}">
+    <label>Email</label><input id="mProfEmail" value="${SESSION.email}">
+  `, (bg) => {
+    const name = bg.querySelector('#mProfName').value.trim();
+    const email = bg.querySelector('#mProfEmail').value.trim().toLowerCase();
+    if (!name || !email) return false;
+    if (DB.users.some(u => u.email === email && u.id !== SESSION.id)) return alert('Email занят');
+    const user = DB.users.find(u => u.id === SESSION.id);
+    user.name = name;
+    user.email = email;
+    SESSION = user;
+    saveDB();
+    document.getElementById('headerName').textContent = SESSION.name;
+    switchPage('profile');
+  });
+}
+
+function changePass() {
+  openModal('Смена пароля', `
+    <label>Старый пароль</label><input id="mOldPass" type="password">
+    <label>Новый пароль</label><input id="mNewPass" type="password">
+  `, (bg) => {
+    const oldP = bg.querySelector('#mOldPass').value;
+    const newP = bg.querySelector('#mNewPass').value;
+    if (oldP !== SESSION.pass) return alert('Неверный старый пароль');
+    if (newP.length < 3) return alert('Пароль слишком короткий');
+    const user = DB.users.find(u => u.id === SESSION.id);
+    user.pass = newP;
+    SESSION = user;
+    saveDB();
+    alert('Пароль изменён!');
+  });
+}
+</script>
+</body>
+</html>

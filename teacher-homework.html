@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Домашнее задание — учитель</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f3f5f9; color: #202b3b; }
+    main { max-width: 720px; margin: 0 auto; }
+    .top, .card { background: white; border: 1px solid #e4e8ef; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(25,42,70,.05); }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    p { line-height: 1.5; }
+    .muted { color: #64748b; font-size: 14px; }
+    label { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 700; }
+    select, input, textarea { width: 100%; padding: 12px; border: 1px solid #d7deea; border-radius: 10px; font: inherit; background: #fff; }
+    textarea { min-height: 130px; resize: vertical; }
+    button, .back { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; padding: 11px 16px; background: #2563eb; color: #fff; text-decoration: none; font: inherit; font-weight: 700; cursor: pointer; }
+    button { width: 100%; margin-top: 16px; }
+    .back { background: #eef3ff; color: #1d4ed8; margin-top: 12px; }
+    .notice { padding: 12px; margin: 12px 0; border-radius: 10px; background: #fff7ed; color: #9a3412; }
+    .success { background: #ecfdf5; color: #166534; }
+    .homework-item { border-top: 1px solid #e5eaf1; padding: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .homework-item:first-of-type { border-top: 0; }
+    @media (max-width: 480px) { body { padding: 12px; } .top, .card { padding: 16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <h1>📚 Домашнее задание</h1>
+    <p class="muted">Выберите класс, предмет и дату урока. Опубликованное задание появится в дневнике учеников этого класса.</p>
+    <a class="back" href="./index.html">← Вернуться в журнал</a>
+  </section>
+  <section class="card">
+    <div id="status" class="notice" role="status">Загрузка данных журнала…</div>
+    <form id="homeworkForm">
+      <label for="teacher">Учитель</label>
+      <select id="teacher" required></select>
+      <label for="class">Класс</label>
+      <select id="class" required></select>
+      <label for="subject">Предмет</label>
+      <select id="subject" required></select>
+      <label for="date">Дата урока</label>
+      <input id="date" type="date" required>
+      <label for="text">Задание</label>
+      <textarea id="text" maxlength="5000" required placeholder="Напишите домашнее задание"></textarea>
+      <button type="submit">Опубликовать в дневник</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2 style="font-size:18px;margin:0 0 8px">Недавние задания</h2>
+    <div id="recent"></div>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const DB_KEY = 'school_db_ultra_v11';
+  const $ = (id) => document.getElementById(id);
+  const status = $('status');
+  const form = $('homeworkForm');
+  let db;
+
+  function readDB() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || 'null'); }
+    catch (_) { return null; }
+  }
+  function writeDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+  function option(value, label) {
+    const node = document.createElement('option');
+    node.value = String(value); node.textContent = label;
+    return node;
+  }
+  function ddmm(inputDate) {
+    const [year, month, day] = inputDate.split('-');
+    return `${day}.${month}`;
+  }
+  function showStatus(message, success = false) {
+    status.textContent = message;
+    status.className = `notice${success ? ' success' : ''}`;
+  }
+  function updateSubjects() {
+    const teacherId = Number($('teacher').value);
+    const classId = Number($('class').value);
+    const assigned = db.schedule.filter(row => Number(row.teacherId) === teacherId && Number(row.classId) === classId);
+    const subjectIds = [...new Set(assigned.map(row => Number(row.subjectId)))];
+    const subjects = subjectIds.length ? db.subjects.filter(s => subjectIds.includes(Number(s.id))) : db.subjects;
+    $('subject').replaceChildren(...subjects.map(s => option(s.id, s.name)));
+    if (!subjects.length) $('subject').append(option('', 'Нет доступных предметов'));
+  }
+  function renderRecent() {
+    const items = (db.homework || []).filter(h => h.classId != null)
+      .sort((a, b) => Number(b.createdAt || b.id || 0) - Number(a.createdAt || a.id || 0)).slice(0, 10);
+    const root = $('recent');
+    root.replaceChildren();
+    if (!items.length) { root.textContent = 'Пока нет опубликованных заданий.'; return; }
+    for (const item of items) {
+      const wrapper = document.createElement('div'); wrapper.className = 'homework-item';
+      const heading = document.createElement('strong');
+      const cls = db.classes.find(c => Number(c.id) === Number(item.classId));
+      const subj = db.subjects.find(s => Number(s.id) === Number(item.subjectId));
+      heading.textContent = `${cls?.name || 'Класс'} · ${subj?.name || 'Предмет'} · ${item.date || ''}`;
+      const text = document.createElement('div'); text.textContent = item.text || '';
+      wrapper.append(heading, text); root.append(wrapper);
+    }
+  }
+
+  db = readDB();
+  if (!db || !Array.isArray(db.users) || !Array.isArray(db.classes) || !Array.isArray(db.subjects)) {
+    showStatus('Не найдены данные журнала в этом браузере. Откройте сначала index.html на этом же домене и войдите в журнал.');
+    form.hidden = true;
+    return;
+  }
+  db.homework = Array.isArray(db.homework) ? db.homework : [];
+  const teachers = db.users.filter(u => u.role === 'teacher');
+  if (!teachers.length || !db.classes.length || !db.subjects.length) {
+    showStatus('Для публикации сначала добавьте в журнал учителя, класс и предмет.');
+    form.hidden = true;
+    return;
+  }
+  $('teacher').replaceChildren(...teachers.map(t => option(t.id, t.name)));
+  $('class').replaceChildren(...db.classes.map(c => option(c.id, c.name)));
+  $('teacher').addEventListener('change', updateSubjects);
+  $('class').addEventListener('change', updateSubjects);
+  updateSubjects();
+  $('date').value = new Date().toISOString().slice(0, 10);
+  showStatus('Готово. Задание будет видно ученикам выбранного класса в дневнике.', true);
+  renderRecent();
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const teacherId = Number($('teacher').value);
+    const classId = Number($('class').value);
+    const subjectId = Number($('subject').value);
+    const date = ddmm($('date').value);
+    const text = $('text').value.trim();
+    if (!teacherId || !classId || !subjectId || !date || !text) {
+      showStatus('Заполните все поля перед публикацией.'); return;
+    }
+    const existing = db.homework.find(h => Number(h.classId) === classId && Number(h.subjectId) === subjectId && h.date === date && h.studentId == null);
+    if (existing) {
+      existing.text = text; existing.teacherId = teacherId; existing.createdAt = Date.now();
+    } else {
+      db.homework.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        classId, subjectId, teacherId, date, text, createdAt: Date.now()
+      });
+    }
+    try {
+      writeDB();
+      showStatus('Домашнее задание опубликовано. Оно появится в дневнике учеников этого класса.', true);
+      $('text').value = '';
+      renderRecent();
+    } catch (error) {
+      showStatus('Не удалось сохранить задание в этом браузере: ' + error.message);
+    }
+  });
+})();
+</script>
+</body>
+</html>
